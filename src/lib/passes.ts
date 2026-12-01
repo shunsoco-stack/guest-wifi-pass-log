@@ -1,4 +1,5 @@
 import { HOUR, isIsoDate, jstDate } from "./dates";
+import { ssidKey } from "./networks";
 import type {
   Data,
   Mutation,
@@ -202,12 +203,22 @@ export function updatePass(data: Data, id: string, input: PassDetails, now: numb
   const network = data.networks.find((item) => item.id === details.networkId);
   const ssid = !pass.startedAt && network ? network.ssid : pass.ssid;
   if (networkChanged || periodChanged || ssid !== pass.ssid) {
-    if (!network)
-      return invalid("指定した接続先は削除されています。利用可能なネットワークを選んでください。");
-    if (network.disabled)
-      return invalid(`「${network.ssid}」は利用停止中のため、接続先や有効期間を変更できません。`);
-    const capacity = capacityError(data, network, details, now, id);
-    if (capacity) return invalid(capacity);
+    if (pass.startedAt) {
+      const current = data.networks.find((item) => ssidKey(item.ssid) === ssidKey(pass.ssid));
+      if (current) {
+        if (current.disabled)
+          return invalid(`「${current.ssid}」は利用停止中のため、接続先や有効期間を変更できません。`);
+        const capacity = capacityError(data, current, details, now, id);
+        if (capacity) return invalid(capacity);
+      }
+    } else {
+      if (!network)
+        return invalid("指定した接続先は削除されています。利用可能なネットワークを選んでください。");
+      if (network.disabled)
+        return invalid(`「${network.ssid}」は利用停止中のため、接続先や有効期間を変更できません。`);
+      const capacity = capacityError(data, network, details, now, id);
+      if (capacity) return invalid(capacity);
+    }
   }
   return replace(data, { ...pass, ...details, ssid });
 }

@@ -389,6 +389,23 @@ test("接続先の識別子が異なっても同じSSIDの利用中パスを上�
   const store = data([active()], [renamed, reused]);
   failure(issuePass(store, input({ networkId: reused.id }), now), /同時利用上限/);
 });
+test("利用開始済みのパスを延長するときは保持しているSSIDの現在の上限を見る", () => {
+  const reused = { ...vendor, ssid: network.ssid, limit: 1 };
+  const expired = active({ id: "expired", expiresAt: at(-1) });
+  const occupying = active({ id: "other", networkId: reused.id, ssid: reused.ssid });
+  const store = data([expired, occupying], [renamed, reused]);
+  failure(updatePass(store, "expired", { ...expired, expiresAt: at(60) }, now), /同時利用上限/);
+});
+test("保持しているSSIDに空きがあれば期限切れの利用開始済みパスを延長できる", () => {
+  const reused = { ...vendor, ssid: network.ssid, limit: 2 };
+  const expired = active({ id: "expired", expiresAt: at(-1) });
+  const occupying = active({ id: "other", networkId: reused.id, ssid: reused.ssid });
+  const store = data([expired, occupying], [renamed, reused]);
+  const revised = success(updatePass(store, "expired", { ...expired, expiresAt: at(60) }, now));
+  const extended = revised.passes.find((item) => item.id === "expired");
+  assert.equal(extended.expiresAt, at(60));
+  assert.equal(extended.ssid, network.ssid);
+});
 
 const history = data([
   pass({
